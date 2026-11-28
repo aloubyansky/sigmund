@@ -79,12 +79,15 @@ flowchart LR
   B[P10 Backend capabilities]
 ```
 
-**Next: the hook spike (P5.1).** The design's central claim is that
-verification belongs at resolution time because build tooling executes before
-any goal runs. That depends on an extension being able to intercept plugin and
-extension resolution, so it is confirmed before more is built on the goal. The
-answer is also a concrete question for the Maven maintainers (§9). P4 can run
-in parallel with P2 and P3.
+**Next: the extension in daily use (P5).** The hook spike has answered the
+design's central question: a Resolver 2 pipeline connector, contributed from
+`.mvn/extensions.xml`, sees and blocks plugin and extension downloads before
+any goal runs
+([ADR-011](../adr/011-resolution-time-verification-in-a-pipeline-connector.md)).
+What a build needs next is the end-of-build summary (P5.6), build tooling told
+apart from project dependencies (P5.5), and a persistent key cache (P4.6) with
+prefetch (P4.11), since every build otherwise fetches its signers' keys again,
+one at a time. P4 can run in parallel with P2 and P3.
 
 P6–P9 are parked (see below): each depends on the extension, on adoption that
 does not exist yet, or on a consumer nobody has named.
@@ -205,10 +208,10 @@ not silently.
 |---|---|---|---|---|
 | P5.1 | **Spike:** `ArtifactResolverPostProcessor` versus a resolver wrapper versus `RepositoryListener` — can an extension contribute one, does plugin and extension resolution pass through it, what request context is visible, Maven 3.9 versus 4. Secondary, to unpark [ADR-008](../adr/008-attestation-unit-and-emission-point.md): can a resolution be attributed to the project that requested it (`RepositoryEvent.getTrace()` is the lead), and can an extension attach an artifact late enough to be in the upload batch (on the deploy mojo's `MojoStarted`, and the same for `install`, `deployAtEnd` and the publishing plugins that assemble their own bundle). `EventSpy` covers the observation side — which mojo ran, for which project, from which plugin GAV — but cannot block, so it complements the resolver hook rather than replacing it; confirm which repository events Maven forwards to it | §2, §6, §9 | — | in progress — hook chosen: a Resolver 2 pipeline connector covers plugin, extension and POM downloads on Maven 3.10+, and an `ArtifactResolverPostProcessor` local-repository hits against the stored signatures (`maven-resolver-connector`, [ADR-011](../adr/011-resolution-time-verification-in-a-pipeline-connector.md)). The ADR-008 questions (attribution, late attach) remain |
 | P5.2 | ADR recording the hook choice from P5.1 | §2 | P5.1 | in progress — [ADR-011](../adr/011-resolution-time-verification-in-a-pipeline-connector.md), proposed |
-| P5.3 | `maven-extension` module loaded from `.mvn/extensions.xml`; policy from the session root | §2, §5.1 | P5.2, P1.8, P3.5 | todo |
-| P5.4 | Evidence resolution from inside the hook without re-entering verification | §2 | P5.3 | todo |
+| P5.3 | `maven-extension` module loaded from `.mvn/extensions.xml`; policy from the session root | §2, §5.1 | P5.2, P1.8, P3.5 | done — `maven-resolver-connector`, Maven 3.10+; `sigmund.yaml` from the build's root directory, else the user config, or named by `sigmund.resolver.config`; verification enabled by `sigmund.resolver.verify.enabled` |
+| P5.4 | Evidence resolution from inside the hook without re-entering verification | §2 | P5.3 | done — the connector fetches the sidecars in the artifact's transfer batch and stores them beside it; the post-processor reads only stored ones. A sidecar whose transfer fails other than with not-found is `INDETERMINATE (DISCOVERY_UNAVAILABLE)` ([ADR-012](../adr/012-evidence-not-delivered.md)) |
 | P5.5 | Build tooling versus project scope from the request context; strictest defaults for build tooling | §2, §3.6 | P5.3, P3.2 | todo |
-| P5.6 | Blocking with clean error reporting; end-of-build summary from the shared core report | §2 | P5.3, P1.9 | todo |
+| P5.6 | Blocking with clean error reporting; end-of-build summary from the shared core report | §2 | P5.3, P1.9 | in progress — a blocked artifact fails its download or resolution with an error naming the outcome, reason, rule and evidence; the end-of-build summary remains |
 | P5.7 | Concurrency: tools and key store under parallel resolution | — | P5.3, P4.6 | todo |
 | P5.8 | Coverage from the extension: `core-extension`, build tooling covered | §2.1 | P5.5, P3.6 | todo |
 | P5.9 | Parity integration tests: the same fixtures and policy through goal and extension give identical artifact results | §2 | P5.6 | todo |
@@ -306,7 +309,6 @@ the strength of an upstream build's signed VSA.
 
 | Question | Blocks | Notes |
 |---|---|---|
-| Does `ArtifactResolverPostProcessor` see plugin and extension resolution, and can an extension contribute one? | P5.1 | Also a concrete question for the Maven maintainers (§9) |
 | Where do "how" settings live — policy file, separate file, or arguments only? | P3.4 | If in the policy file they change the policy digest (P4.2) recorded in results, although they cannot change acceptance |
 | Key store location and sharing between CLI, plugin and extension | P4.6 | |
 | Can a resolution be attributed to the project that requested it? | P8.1a (parked) | Decides whether the outbound attestation can be per module; without it the unit falls back to the session with staged deployment ([ADR-008](../adr/008-attestation-unit-and-emission-point.md)) |

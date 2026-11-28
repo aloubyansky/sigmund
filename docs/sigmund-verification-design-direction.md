@@ -98,7 +98,7 @@ sits in the middle one.
 | Position | Timing | Covers build tooling | Blocking | Needs upstream |
 |---|---|---|---|---|
 | Plugin goal | after download | no | yes, but skippable | no |
-| Core extension | at resolution | yes | listener: awkward; resolver wrapper: yes | no |
+| Core extension | at resolution | yes | listener: awkward; resolver wrapper or pipeline connector: yes | no |
 | Resolver integration | at resolution | yes | yes | yes |
 
 **Plugin goal** — bound to an early lifecycle phase (`validate`), resolving the
@@ -128,8 +128,20 @@ Maven Resolver 1.9 added an option between the two:
 It runs after artifacts are resolved and before results are returned to the
 caller, and a failure there fails the resolution cleanly. If an extension can contribute one, and plugin
 and extension resolution pass through it, it gives interception without
-replacing a resolver component. Both conditions need confirming before the
-extension commits to a hook.
+replacing a resolver component. It sees local-repository hits as well as
+downloads, but a download is already in the local repository when it runs, and
+it would have to resolve the evidence itself, through the resolver it is part
+of.
+
+Maven Resolver 2.0.8 — Maven 3.10 and 4 — added the hook the extension is built
+on: a pipeline repository connector, which an extension contributes to wrap the
+connector transferring from each remote repository. It sees every download,
+build tooling and POMs included, before the file is kept; it fails a download as
+a transfer error naming the artifact; and it fetches an artifact's sidecars in
+the same batch, without going through the resolver. The extension verifies
+downloads there, and local-repository hits in an `ArtifactResolverPostProcessor`
+against the sidecars the connector stored, and is Maven 3.10+ only
+([ADR-011](../adr/011-resolution-time-verification-in-a-pipeline-connector.md)).
 
 Two constraints apply whichever hook is used:
 
@@ -934,10 +946,6 @@ forecloses nothing later. No adapters shipped.
   `RepositoryEvent.getTrace()` is the lead worth checking first, alongside what
   `EventSpy` is actually forwarded (§6,
   [ADR-008](../adr/008-attestation-unit-and-emission-point.md)).
-- **Whether `ArtifactResolverPostProcessor` is a sufficient extension hook** —
-  whether plugin and extension resolution pass through it, and whether an
-  extension can contribute one (§2). A concrete question for the Maven
-  maintainers.
 
 ---
 
@@ -1007,7 +1015,7 @@ cross-ecosystem adapters.
 | Revocation | Honour reason codes — compromise and unspecified retroactive, rotation forward-only; expiry judged at signature time; identity matching independent of keyserver-served user IDs; separate key TTL |
 | Scope | Artifacts in Maven repositories, whatever the language; the repository format defines what is verified, each build tool where; core uses repository concepts, never build-tool types |
 | Cross-ecosystem | purl on output is the portable identity; the internal coordinate stays the repository's own, named in purl's vocabulary |
-| Insertion points | Three, not two; keep plugin and extension both; coverage recorded in the result and the VSA; `ArtifactResolverPostProcessor` a candidate extension hook; evidence and policy resolution bypass verification; extension scope limited to build tooling versus project |
+| Insertion points | Three, not two; keep plugin and extension both; coverage recorded in the result and the VSA; downloads verified in a Resolver 2 pipeline connector, local-repository hits in an `ArtifactResolverPostProcessor`, Maven 3.10+ only; evidence and policy resolution bypass verification; extension scope limited to build tooling versus project |
 | Vocabulary | Evidence = file, claim = assertion; the unit of verification is `Claim` |
 | Credentials | Two kinds — key material, and an identity asserted by an issuer the policy names — a top-level default list, or inline for one entry — (OIDC, or a verifying directory), kind known from the name; fingerprints for history, identity for future keys; a UID is an identity only when a named directory served it; key source recorded always |
 | Attester role | Not a policy dimension yet: requirements are conjunctive clauses of signers, and a signer's credentials say what it is; role returns with attestations |
