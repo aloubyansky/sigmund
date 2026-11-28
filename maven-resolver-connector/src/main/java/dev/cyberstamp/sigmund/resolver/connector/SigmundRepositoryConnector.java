@@ -38,8 +38,9 @@ import org.slf4j.LoggerFactory;
  * <p>
  * Each artifact download is accompanied by downloads of its signature sidecars ({@code <artifact>.asc}, …) to their
  * place next to the artifact in the local repository, all in one call to the delegate. A missing sidecar is no
- * claim, which the policy judges; any other sidecar transfer failure fails the artifact, so a network fault cannot
- * downgrade a required signature to "unsigned". An artifact that passes keeps its sidecars, registered with the
+ * evidence; any other sidecar transfer failure is evidence that was not delivered, which leaves the artifact
+ * {@code INDETERMINATE} rather than unsigned, so a network fault cannot downgrade a required signature to
+ * "unsigned". The policy judges either. An artifact that passes keeps its sidecars, registered with the
  * local repository manager. An artifact whose outcome blocks, or that could not be verified, gets a
  * {@link SigmundVerificationException}, and its file and sidecars are deleted; so are they when the delegate fails,
  * so no unverified file is left behind. Existence checks and explicit requests for a signature file pass through
@@ -77,6 +78,14 @@ public final class SigmundRepositoryConnector implements RepositoryConnector {
         delegate.close();
     }
 
+    /**
+     * Downloads the artifacts with their signature sidecars, in one call to the delegate, and verifies each
+     * artifact before returning: one refused gets a {@link SigmundVerificationException} and is deleted with its
+     * sidecars. Existence checks, explicit requests for a signature file and metadata pass through unverified.
+     *
+     * @param artifactDownloads the artifact downloads, possibly {@code null}
+     * @param metadataDownloads the metadata downloads, possibly {@code null}
+     */
     @Override
     public void get(
             Collection<? extends ArtifactDownload> artifactDownloads,
@@ -188,6 +197,12 @@ public final class SigmundRepositoryConnector implements RepositoryConnector {
         }
     }
 
+    /**
+     * Passes the uploads to the delegate: what is deployed is not verified here.
+     *
+     * @param artifactUploads the artifact uploads, possibly {@code null}
+     * @param metadataUploads the metadata uploads, possibly {@code null}
+     */
     @Override
     public void put(
             Collection<? extends ArtifactUpload> artifactUploads,

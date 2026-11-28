@@ -9,6 +9,10 @@ public final class SigmundConfigurationKeys {
     private SigmundConfigurationKeys() {
     }
 
+    /**
+     * The prefix of every configuration key of the extension, which keeps them apart from Resolver's own
+     * {@code aether.} keys.
+     */
     public static final String CONFIG_PROPS_PREFIX = "sigmund.resolver.";
 
     /**

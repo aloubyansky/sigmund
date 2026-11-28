@@ -11,15 +11,26 @@ import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.spi.connector.PipelineRepositoryConnectorFactory;
 import org.eclipse.aether.spi.connector.RepositoryConnector;
 
+/**
+ * Contributes the {@link SigmundRepositoryConnector} to Maven Resolver's connector pipeline, so every download from
+ * a remote repository is verified before resolution hands it on.
+ *
+ * <p>
+ * Each remote repository's transferring connector is wrapped when the session verifies
+ * ({@link SigmundSessionVerifier#get}); when verification is off the pipeline is left as it is. The priority places
+ * this connector innermost, directly around the transferring connector, inside the offline and remote repository
+ * filtering connectors, so it sees exactly what is fetched.
+ */
 @Singleton
 @Named(SigmundPipelineRepositoryConnectorFactory.NAME)
 public final class SigmundPipelineRepositoryConnectorFactory implements PipelineRepositoryConnectorFactory {
-    public static final String NAME = "sigmund";
 
     /**
-     * This connector should be usually the right-most in pipeline.
+     * The component name, under which Sisu binds the factory and Resolver names it in the pipeline.
      */
-    private float priority = 20000;
+    public static final String NAME = "sigmund";
+
+    private static final float PRIORITY = 20000;
 
     private final Provider<MavenSession> mavenSession;
 
@@ -33,6 +44,17 @@ public final class SigmundPipelineRepositoryConnectorFactory implements Pipeline
         this.mavenSession = mavenSession;
     }
 
+    /**
+     * Wraps the transferring connector of {@code repository} in a Sigmund connector, or returns it unwrapped when
+     * the session does not verify.
+     *
+     * @param session the session, whose configuration decides whether and how it verifies
+     * @param repository the remote repository the delegate transfers from
+     * @param delegate the connector transferring from it
+     * @return the Sigmund connector around {@code delegate}, or {@code delegate} itself
+     * @throws dev.cyberstamp.sigmund.core.PolicyConfigException if the session's {@code sigmund.yaml} cannot be
+     *         loaded or its policy compiled
+     */
     @Override
     public RepositoryConnector newInstance(
             RepositorySystemSession session, RemoteRepository repository, RepositoryConnector delegate) {
@@ -43,11 +65,6 @@ public final class SigmundPipelineRepositoryConnectorFactory implements Pipeline
 
     @Override
     public float getPriority() {
-        return priority;
-    }
-
-    public SigmundPipelineRepositoryConnectorFactory setPriority(float priority) {
-        this.priority = priority;
-        return this;
+        return PRIORITY;
     }
 }

@@ -38,6 +38,9 @@ import org.eclipse.aether.spi.resolution.ArtifactResolverPostProcessor;
 @Singleton
 @Named(SigmundArtifactResolverPostProcessor.NAME)
 public final class SigmundArtifactResolverPostProcessor implements ArtifactResolverPostProcessor {
+    /**
+     * The component name, under which Sisu binds the post-processor.
+     */
     public static final String NAME = "sigmund";
 
     private final Supplier<Path> rootDirectory;
@@ -56,6 +59,16 @@ public final class SigmundArtifactResolverPostProcessor implements ArtifactResol
         this.rootDirectory = rootDirectory;
     }
 
+    /**
+     * Verifies each resolved artifact that came from the local repository or a remote one, against the signature
+     * files stored beside it, and makes a refused one unresolved, adding a {@link SigmundVerificationException} to
+     * its result. Does nothing when the session does not verify.
+     *
+     * @param session the session, whose configuration decides whether and how it verifies
+     * @param artifactResults the results of the resolution, modified in place
+     * @throws dev.cyberstamp.sigmund.core.PolicyConfigException if the session's {@code sigmund.yaml} cannot be
+     *         loaded or its policy compiled
+     */
     @Override
     public void postProcess(RepositorySystemSession session, List<ArtifactResult> artifactResults) {
         SigmundSessionVerifier verifier = SigmundSessionVerifier.get(session, rootDirectory);
