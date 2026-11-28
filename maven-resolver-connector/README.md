@@ -86,6 +86,16 @@ Either way the artifact and its signatures go to Sigmund. The policy's enforceme
 lets it through with a warning, `ignore` lets it through (logged at debug). See
 [the configuration reference](../docs/configuration.md#how-enforcement-is-resolved).
 
+When the build ends, a summary counts the outcomes of every artifact verified and lists each one
+the policy blocks or warns about; when observing, an artifact the policy would block is listed as
+`[would block]`. Ignored artifacts are counted, and listed at debug:
+
+```
+Sigmund verified 85 artifacts (observe): SATISFIED 1, NO_CLAIM 1, NOT_CONFIGURED 83
+NO_CLAIM (1)
+  org.example:lib:1.0 [would block]
+```
+
 A blocked artifact's error names the outcome, its reason, the rule that decided and the
 evidence read, for example `org.example:lib:1.0 FAILED, action FAIL, rules[0]
 'org.example:*'; evidence lib-1.0.jar.asc sha256:…`.

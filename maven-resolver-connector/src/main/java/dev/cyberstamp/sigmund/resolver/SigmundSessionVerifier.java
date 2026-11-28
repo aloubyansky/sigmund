@@ -46,7 +46,8 @@ import org.slf4j.LoggerFactory;
  * <p>
  * Shared by the repository connector, which verifies downloads, and the artifact resolver post-processor, which
  * verifies artifacts served from the local repository: both ask {@link #check} with the signature files they
- * obtained their own way. A file that passed is not checked again in the session.
+ * obtained their own way. A file that passed is not checked again in the session. When the session ends, what it
+ * verified is logged as a summary ({@link #summary()}) before the tools are closed.
  */
 public final class SigmundSessionVerifier implements AutoCloseable {
 
@@ -60,6 +61,7 @@ public final class SigmundSessionVerifier implements AutoCloseable {
     private final VerificationMode mode;
     private final TrustVerifier verifier;
     private final Set<Path> passed = ConcurrentHashMap.newKeySet();
+    private final SessionSummary summary = new SessionSummary();
 
     private SigmundSessionVerifier(SigmundConfig config, VerificationMode mode) {
         this.mode = mode;
@@ -101,7 +103,7 @@ public final class SigmundSessionVerifier implements AutoCloseable {
             LOGGER.info("Sigmund observes: every artifact is verified and reported, and only a signature that does"
                     + " not match its artifact blocks");
         }
-        session.addOnSessionEndedHandler(created::close);
+        session.addOnSessionEndedHandler(created::endSession);
         return created;
     }
 
@@ -313,6 +315,7 @@ public final class SigmundSessionVerifier implements AutoCloseable {
     public synchronized Verdict verify(Artifact artifact, Path artifactFile, List<Path> evidenceFiles,
             List<EvidenceWithoutClaims> undelivered) {
         ArtifactResult result = verifier.assess(coords(artifact), artifactFile, evidenceFiles, undelivered);
+        summary.add(result);
         EnforcementAction action = VerificationReport.of(List.of(result), policy).enforcement(result);
         return new Verdict(result.outcome(), action, message(result, action));
     }
@@ -334,6 +337,38 @@ public final class SigmundSessionVerifier implements AutoCloseable {
 
     private static ArtifactCoords coords(Artifact a) {
         return new ArtifactCoords(a.getGroupId(), a.getArtifactId(), a.getClassifier(), a.getExtension(), a.getVersion());
+    }
+
+    /**
+     * Logs what the session verified, then closes the tools: run when the session ends.
+     */
+    void endSession() {
+        try {
+            for (SessionSummary.Line line : summary()) {
+                log(line);
+            }
+        } finally {
+            close();
+        }
+    }
+
+    /**
+     * What the session verified so far, as logged when it ends: a count of every outcome, then each artifact the
+     * policy blocks or warns about.
+     *
+     * @return the summary lines
+     */
+    List<SessionSummary.Line> summary() {
+        return summary.render(policy, mode);
+    }
+
+    private static void log(SessionSummary.Line line) {
+        switch (line.level()) {
+            case ERROR -> LOGGER.error(line.text());
+            case WARN -> LOGGER.warn(line.text());
+            case INFO -> LOGGER.info(line.text());
+            case DEBUG -> LOGGER.debug(line.text());
+        }
     }
 
     /**

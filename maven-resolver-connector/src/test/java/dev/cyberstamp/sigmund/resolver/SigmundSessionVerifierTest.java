@@ -16,6 +16,7 @@ import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -179,5 +180,61 @@ class SigmundSessionVerifierTest {
         assertThatThrownBy(() -> SigmundSessionVerifier.get(session, () -> fixture.configFile().getParent()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("enforce, observe, off");
+    }
+
+    @Nested
+    class Summary {
+
+        @Test
+        void countsEveryOutcomeAndListsWhatBlocks() throws IOException {
+            Path tampered = Files.copy(fixture.artifact(), dir.resolve("tampered.jar"));
+            Files.write(tampered, new byte[] { 1 }, StandardOpenOption.APPEND);
+            verifier.verify(LIB, fixture.artifact(), List.of(fixture.signature()));
+            verifier.verify(new DefaultArtifact("org.example:other:jar:1.0"), tampered, List.of(fixture.signature()));
+
+            List<SessionSummary.Line> lines = verifier.summary();
+
+            assertThat(lines.get(0)).isEqualTo(new SessionSummary.Line(SessionSummary.Level.INFO,
+                    "Sigmund verified 2 artifacts (enforce): SATISFIED 1, FAILED 1"));
+            assertThat(lines).contains(
+                    new SessionSummary.Line(SessionSummary.Level.ERROR, "FAILED (1)"),
+                    new SessionSummary.Line(SessionSummary.Level.ERROR, "  org.example:other:1.0 [blocks]"));
+            assertThat(lines).extracting(SessionSummary.Line::text).noneMatch(text -> text.contains("org.example:lib"));
+        }
+
+        @Test
+        void listsWhatWouldBlockWhenObserving() {
+            try (SigmundSessionVerifier observer = SigmundSessionVerifier.create(fixture.configFile(),
+                    VerificationMode.OBSERVE)) {
+                observer.verify(LIB, fixture.artifact(), List.of());
+
+                assertThat(observer.summary()).containsExactly(
+                        new SessionSummary.Line(SessionSummary.Level.INFO,
+                                "Sigmund verified 1 artifact (observe): NO_CLAIM 1"),
+                        new SessionSummary.Line(SessionSummary.Level.WARN, "NO_CLAIM (1)"),
+                        new SessionSummary.Line(SessionSummary.Level.WARN, "  org.example:lib:1.0 [would block]"));
+            }
+        }
+
+        @Test
+        void keepsTheLatestResultOfAnArtifactVerifiedAgain() {
+            verifier.verify(LIB, fixture.artifact(), List.of());
+            verifier.verify(LIB, fixture.artifact(), List.of(fixture.signature()));
+
+            assertThat(verifier.summary()).containsExactly(new SessionSummary.Line(SessionSummary.Level.INFO,
+                    "Sigmund verified 1 artifact (enforce): SATISFIED 1"));
+        }
+
+        @Test
+        void saysNoPolicyIsInForce() throws IOException {
+            String config = Files.readString(fixture.configFile());
+            Path observing = Files.writeString(dir.resolve("observing.yaml"),
+                    config.substring(0, config.indexOf("rules:")) + config.substring(config.indexOf("verification:")));
+            try (SigmundSessionVerifier noPolicy = SigmundSessionVerifier.create(observing)) {
+                noPolicy.verify(LIB, fixture.artifact(), List.of());
+
+                assertThat(noPolicy.summary().get(0).text()).startsWith("Sigmund verified 1 artifact (no policy, observing)");
+            }
+        }
     }
 }

@@ -10,3 +10,4 @@ assert log.contains('BUILD SUCCESS')
 }
 assert new File(dir, '_remote.repositories').text.contains('signed-lib-1.0.jar.asc>sigmund-it') :
         'the signature was not registered with the local repository'
+assert log =~ /Sigmund verified \d+ artifacts \(enforce\): SATISFIED/ : 'no session summary at the end of the build'
