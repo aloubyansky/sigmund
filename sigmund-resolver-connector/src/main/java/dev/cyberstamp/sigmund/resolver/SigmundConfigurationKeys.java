@@ -24,17 +24,6 @@ public final class SigmundConfigurationKeys {
     public static final boolean DEFAULT_VERIFY_ENABLED = false;
 
     /**
-     * Whether Sigmund signs artifacts on deploy.
-     *
-     * @configurationSource {@link RepositorySystemSession#getConfigProperties()}
-     * @configurationType {@link Boolean}
-     * @configurationDefaultValue {@link #DEFAULT_SIGN_ENABLED}
-     */
-    public static final String CONFIG_PROP_SIGN_ENABLED = CONFIG_PROPS_PREFIX + "sign.enabled";
-
-    public static final boolean DEFAULT_SIGN_ENABLED = false;
-
-    /**
      * Path of the {@code sigmund.yaml} to use. When unset, the file is {@code sigmund.yaml} in the build's root
      * directory, then the user's {@code ~/.config/sigmund/sigmund.yaml}.
      *

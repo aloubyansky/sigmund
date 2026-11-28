@@ -48,7 +48,6 @@ Set as user properties (`-D…` or `.mvn/maven.config`):
 |-----|------|---------|---------|
 | `sigmund.resolver.verify.enabled` | Boolean | `false` | Verify downloaded artifacts. |
 | `sigmund.resolver.config` | String | unset | Path of the `sigmund.yaml` to use. Unset, it is `sigmund.yaml` in the build's root directory (the one holding `.mvn`), then the user config (`~/.config/sigmund/sigmund.yaml`). |
-| `sigmund.resolver.sign.enabled` | Boolean | `false` | Reserved for signing on deploy; signing is not implemented yet. |
 
 A `sigmund.yaml` that cannot be loaded fails the build; it never disables verification. The
 file in use is logged at INFO. When none is found, a warning says so, and verification only
