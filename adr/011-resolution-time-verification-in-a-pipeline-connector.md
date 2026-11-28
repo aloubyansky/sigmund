@@ -90,3 +90,7 @@ Maven 3.10 or later. The two share one check; they differ only in how they obtai
 - A repository that answers a missing sidecar with an error other than not-found leaves the
   artifact `INDETERMINATE`, which blocks under a policy unless `on-indeterminate` relaxes it.
 - Maven 3.9 and older are not supported, and will not be.
+- The extension depends on Sigmund's core only, so it verifies OpenPGP signatures and not
+  Sigstore bundles, and an artifact signed only with Sigstore is no claim. Whether it carries the
+  Sigstore backend, whose dependencies would then load into every build through
+  `.mvn/extensions.xml`, is open.

@@ -131,6 +131,10 @@ evidence read, for example `org.example:lib:1.0 FAILED, action FAIL, rules[0]
   repository's update policy, a marker that keeps Maven from retrying it until the interval has
   passed. After changing the policy, rerun with `-U`, or remove the artifact's directory from the
   local repository.
+- **OpenPGP signatures only.** The extension carries Sigmund's core, not its Sigstore backend,
+  so it fetches and verifies `.asc` signatures and never a Sigstore bundle (`.sigstore.json`):
+  an artifact signed only with Sigstore is no claim. A bundle the build itself asks for is
+  judged as an ordinary artifact, and is no claim under a policy that covers its coordinates.
 - **The extension's own dependencies are not verified**: Maven resolves them before the
   extension is active.
 - Verification of parallel downloads is serialized.
