@@ -40,7 +40,9 @@ import org.slf4j.LoggerFactory;
  * place next to the artifact in the local repository, all in one call to the delegate. A missing sidecar is no
  * evidence; any other sidecar transfer failure is evidence that was not delivered, which leaves the artifact
  * {@code INDETERMINATE} rather than unsigned, so a network fault cannot downgrade a required signature to
- * "unsigned". The policy judges either. An artifact that passes keeps its sidecars, registered with the
+ * "unsigned". The policy judges either. A sidecar the repository reports absent is also removed from the local
+ * repository, so a signature stored by an earlier download is not taken for the current one's. An artifact that passes keeps
+ * its sidecars, registered with the
  * local repository manager. An artifact whose outcome blocks, or that could not be verified, gets a
  * {@link SigmundVerificationException}, and its file and sidecars are deleted; so are they when the delegate fails,
  * so no unverified file is left behind. Existence checks and explicit requests for a signature file pass through
@@ -164,6 +166,7 @@ public final class SigmundRepositoryConnector implements RepositoryConnector {
             if (failure == null) {
                 outcomes.add(Sidecar.found(sidecar.getArtifact(), sidecar.getPath()));
             } else if (failure instanceof ArtifactNotFoundException) {
+                delete(sidecar.getPath());
                 outcomes.add(Sidecar.missing(sidecar.getArtifact()));
             } else {
                 outcomes.add(Sidecar.failed(sidecar.getArtifact(), sidecar.getPath(), failure));

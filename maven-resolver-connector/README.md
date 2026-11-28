@@ -127,6 +127,10 @@ evidence read, for example `org.example:lib:1.0 FAILED, action FAIL, rules[0]
   policy. Delete such artifacts from the local repository (or start from an empty one) so they
   are downloaded again with their signatures. Fetching them from the post-processor would
   re-enter resolution while it holds the artifacts' locks.
+- **A blocked download leaves Resolver's own files behind**: its checksums and, under the
+  repository's update policy, a marker that keeps Maven from retrying it until the interval has
+  passed. After changing the policy, rerun with `-U`, or remove the artifact's directory from the
+  local repository.
 - **The extension's own dependencies are not verified**: Maven resolves them before the
   extension is active.
 - Verification of parallel downloads is serialized.

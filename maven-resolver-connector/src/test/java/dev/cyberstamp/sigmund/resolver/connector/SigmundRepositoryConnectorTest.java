@@ -146,6 +146,24 @@ class SigmundRepositoryConnectorTest {
         }
     }
 
+    /** What is stored beside the artifact agrees with what the repository serves now. */
+    @Test
+    void aSignatureTheRepositoryNoLongerServesIsRemovedFromTheLocalRepository() throws IOException {
+        TestKeys.Fixture warning = TestKeys.create(dir.resolve("warn"), "defaults:\n  on-no-claim: warn\n");
+        try (SigmundSessionVerifier warnVerifier = SigmundSessionVerifier.create(warning.configFile())) {
+            Path stale = localPath(ASC);
+            Files.createDirectories(stale.getParent());
+            Files.copy(warning.signature(), stale);
+            FakeConnector fake = new FakeConnector(Map.of(JAR.toString(), warning.artifact()));
+            ArtifactDownload download = download(JAR);
+
+            new SigmundRepositoryConnector(session, REPO, fake, warnVerifier).get(List.of(download), List.of());
+
+            assertThat(download.getException()).isNull();
+            assertThat(stale).doesNotExist();
+        }
+    }
+
     @Test
     void signatureTransferErrorLeavesTheArtifactUndecidedWhichTheDefaultPolicyBlocks() {
         ArtifactTransferException timeout = new ArtifactTransferException(ASC, REPO, "timeout");
