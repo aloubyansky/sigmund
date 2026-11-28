@@ -1,4 +1,4 @@
-# Sigmund Resolver Connector
+# Sigmund Maven Resolver Connector
 
 Verifies every artifact Maven resolves against the Sigmund trust policy in `sigmund.yaml`:
 downloads before they reach the local repository, and artifacts served from the local repository
@@ -18,7 +18,7 @@ Add the extension to the project's `.mvn/extensions.xml`:
 <extensions>
   <extension>
     <groupId>dev.cyberstamp.sigmund</groupId>
-    <artifactId>sigmund-resolver-connector</artifactId>
+    <artifactId>sigmund-maven-resolver-connector</artifactId>
     <version>${sigmund.version}</version>
   </extension>
 </extensions>

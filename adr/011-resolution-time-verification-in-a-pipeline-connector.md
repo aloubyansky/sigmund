@@ -30,7 +30,7 @@ The forces:
 
 Sigmund verifies downloads in a pipeline repository connector, and artifacts served from the
 local repository in an `ArtifactResolverPostProcessor`, both shipped in the
-`sigmund-resolver-connector` extension, which requires Maven Resolver 2.0.8 or later and so
+`sigmund-maven-resolver-connector` extension, which requires Maven Resolver 2.0.8 or later and so
 Maven 3.10 or later. The two share one check; they differ only in how they obtain the signatures.
 
 - The connector wraps the transferring connector (priority 20000, inside the offline and

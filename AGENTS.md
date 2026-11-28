@@ -6,7 +6,7 @@ the docs it points to rather than a summary here.
 
 ## Project Overview
 
-Sigmund is a Maven plugin and CLI for artifact signing, signature verification, and dependency trust enforcement. Multi-module Maven project: `core`, `cli`, `maven-plugin`, `sigstore`, `sigmund-resolver-connector` (Maven Resolver extension verifying resolved artifacts).
+Sigmund is a Maven plugin and CLI for artifact signing, signature verification, and dependency trust enforcement. Multi-module Maven project: `core`, `cli`, `maven-plugin`, `sigstore`, `maven-resolver-connector` (Maven Resolver extension verifying resolved artifacts).
 
 Where to look:
 
@@ -141,7 +141,7 @@ Rules the code relies on; breaking one is a defect even if tests pass.
   an absent tool, a set variable. A variable that changes Sigmund's behaviour, such as
   `SIGMUND_BC_SIGNING_KEY`, is excluded from the test JVM in the root `pom.xml`
   (`excludedEnvironmentVariables`); a test that needs it sets it on a process it forks.
-- `sigmund-resolver-connector`'s invoker ITs run each case on the Maven distributions the build
+- `maven-resolver-connector`'s invoker ITs run each case on the Maven distributions the build
   unpacks (`it.maven3.version`, `it.maven4.version`), not on the Maven running the build, with an
   empty `user.home` so the developer's `~/.m2/extensions.xml` does not load. Their signed
   fixtures and test key are described in `src/it/fixtures/README.md`.

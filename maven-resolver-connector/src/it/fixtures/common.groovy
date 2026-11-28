@@ -8,7 +8,7 @@ dotMvn.mkdirs()
 new File(dotMvn, 'extensions.xml').text = """<extensions>
   <extension>
     <groupId>dev.cyberstamp.sigmund</groupId>
-    <artifactId>sigmund-resolver-connector</artifactId>
+    <artifactId>sigmund-maven-resolver-connector</artifactId>
     <version>${projectVersion}</version>
   </extension>
 </extensions>

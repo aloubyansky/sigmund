@@ -32,7 +32,7 @@
         <module>sigstore</module>
         <module>cli</module>
         <module>maven-plugin</module>
-        <module>sigmund-resolver-connector</module>
+        <module>maven-resolver-connector</module>
     </modules>
     <properties>
         <project.build.outputTimestamp>2026-11-26T21:25:14Z</project.build.outputTimestamp>
