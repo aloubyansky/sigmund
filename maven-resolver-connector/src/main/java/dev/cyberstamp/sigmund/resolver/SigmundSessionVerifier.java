@@ -67,7 +67,20 @@ public final class SigmundSessionVerifier implements AutoCloseable {
         this.mode = mode;
         this.policy = RulePolicy.compile(config.trustPolicySpec(), config.signers());
         this.sigmund = Sigmund.builder().config(config).build();
-        this.verifier = sigmund.verifier(policy);
+        this.verifier = verifierClosingOnFailure(sigmund, policy);
+    }
+
+    private static TrustVerifier verifierClosingOnFailure(Sigmund sigmund, TrustPolicy policy) {
+        try {
+            return sigmund.verifier(policy);
+        } catch (RuntimeException e) {
+            try {
+                sigmund.close();
+            } catch (RuntimeException closing) {
+                e.addSuppressed(closing);
+            }
+            throw e;
+        }
     }
 
     /**
