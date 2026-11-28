@@ -24,23 +24,36 @@ Add the extension to the project's `.mvn/extensions.xml`:
 </extensions>
 ```
 
+Loaded, the extension verifies every build. Without a `sigmund.yaml` it observes: every artifact
+is verified and reported, and only a signature that does not match its artifact (`FAILED`)
+blocks. With one, its `rules` are enforced.
+
 Put a `sigmund.yaml` in the project root — `mvn sigmund:dependency-signers
--Dsigmund.generateTrustConfig=true` writes one for the project's dependencies. That file has no
-rules for the build's plugins, which the extension verifies too, so until it does, let them
-through with a warning:
+-Dsigmund.generateTrustConfig=true` writes one for the project's dependencies. It has no rules
+for the build's plugins and extensions, which the extension verifies too: the goal never sees
+them. Before enforcing, observe a build to see what the policy leaves uncovered — the policy's
+outcomes are reported rather than enforced, and a signature that does not match its artifact
+still blocks:
+
+```bash
+mvn -Dsigmund.resolver.verify=observe verify
+```
+
+Then add rules for the build tooling it lists, such as one per plugin group requiring its
+publisher's key, or one tolerating what is unsigned (`on-no-claim: ignore`). Until those rules
+exist, `on-not-configured: warn` in `defaults` lets the build run:
 
 ```yaml
 defaults:
   on-not-configured: warn
 ```
 
-Loaded, the extension verifies every build. Without a `sigmund.yaml` it observes: every artifact
-is verified and reported, and only a signature that does not match its artifact (`FAILED`)
-blocks. With one, its `rules` are enforced.
+but it applies to every artifact no rule matches, the project's own dependencies included: a
+dependency added later then only warns, instead of failing until a rule covers it. Treat it as a
+step towards rules, not a setting to keep.
 
-To update the policy while the extension enforces it, observe instead, so the artifacts the
-policy does not cover yet resolve and are reported rather than blocked. A signature that does not
-match its artifact still blocks: observing relaxes the policy, never `FAILED`.
+To update the policy while the extension enforces it, observe as well, so the artifacts the
+policy does not cover yet resolve and are reported rather than blocked:
 
 ```bash
 mvn -Dsigmund.resolver.verify=observe sigmund:dependency-signers -Dsigmund.updateTrustConfig=true
@@ -78,8 +91,8 @@ evidence read, for example `org.example:lib:1.0 FAILED, action FAIL, rules[0]
 'org.example:*'; evidence lib-1.0.jar.asc sha256:…`.
 
 - **Every download is judged, including plugins, their dependencies and POMs.** With `rules`, an
-  artifact no rule matches is `NOT_CONFIGURED`, which fails by default. Add a catch-all rule, or
-  set `defaults: on-not-configured: warn` while the policy grows.
+  artifact no rule matches is `NOT_CONFIGURED`, which fails by default. Add rules for the build
+  tooling an observing run reports (see [Setup](#setup)).
 - **A missing signature is no claim**, which `on-no-claim` judges (`fail` by default with a
   policy). Any other failure to fetch a signature — a timeout, a server error — leaves the
   artifact `INDETERMINATE` (`DISCOVERY_UNAVAILABLE`), which `on-indeterminate` judges (`fail` by

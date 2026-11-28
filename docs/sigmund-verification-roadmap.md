@@ -216,6 +216,7 @@ not silently.
 | P5.8 | Coverage from the extension: `core-extension`, build tooling covered | §2.1 | P5.5, P3.6 | todo |
 | P5.9 | Parity integration tests: the same fixtures and policy through goal and extension give identical artifact results | §2 | P5.6 | todo |
 | P5.10 | `maven-extension.md` user doc | — | P5.9 | todo |
+| P5.11 | Bootstrap covering build tooling: an observing extension run keeps its session's results (P5.6) and generates or updates `sigmund.yaml` from them as `generateTrustConfig`/`updateTrustConfig` do, plugins, extensions and their dependencies included, which the goal never sees — so a generated policy no longer leaves build tooling `NOT_CONFIGURED`, and the README's interim `on-not-configured: warn` is no longer needed | §2, §3.6, §5.4 | P5.6, P2.8 | todo |
 
 **Demo:** the extension blocks a tampered plugin dependency that the goal
 cannot see.
