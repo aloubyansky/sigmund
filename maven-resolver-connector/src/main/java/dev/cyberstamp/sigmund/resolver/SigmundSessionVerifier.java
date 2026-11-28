@@ -155,7 +155,7 @@ public final class SigmundSessionVerifier implements AutoCloseable {
         if (mode == VerificationMode.OFF) {
             throw new IllegalArgumentException("a verifier enforces or observes");
         }
-        return new SigmundSessionVerifier(ConfigLoader.load(requireNonNull(configFile)), mode);
+        return new SigmundSessionVerifier(loadConfig(requireNonNull(configFile), configFile.getParent()), mode);
     }
 
     private static Path locate(RepositorySystemSession session, Path rootDirectory) {
@@ -165,12 +165,25 @@ public final class SigmundSessionVerifier implements AutoCloseable {
 
     private static SigmundConfig loadConfig(Path located, Path rootDirectory) {
         if (located == null) {
-            LOGGER.warn("Sigmund found no sigmund.yaml in {} or the user config; without a policy it observes, and"
-                    + " only signatures that do not match their artifact block", rootDirectory);
+            LOGGER.warn(withoutPolicy("Sigmund found no sigmund.yaml in " + rootDirectory + " or the user config"));
             return SigmundConfig.EMPTY;
         }
         LOGGER.info("Sigmund verifies artifacts with {}", located);
-        return ConfigLoader.load(located);
+        SigmundConfig config = ConfigLoader.load(located);
+        if (!config.trustPolicySpec().declared()) {
+            LOGGER.warn(withoutPolicy(located + " has no rules"));
+        }
+        return config;
+    }
+
+    /**
+     * Says that no policy is in force, and what the session does instead, after saying why.
+     *
+     * @param why why there is no policy, such as {@code sigmund.yaml has no rules}
+     * @return the warning
+     */
+    static String withoutPolicy(String why) {
+        return why + "; without a policy Sigmund observes, and only signatures that do not match their artifact block";
     }
 
     /**

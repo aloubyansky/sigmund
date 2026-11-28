@@ -182,6 +182,13 @@ class SigmundSessionVerifierTest {
                 .hasMessageContaining("enforce, observe, off");
     }
 
+    @Test
+    void theWarningWithoutAPolicySaysWhyAndWhatTheSessionDoes() {
+        assertThat(SigmundSessionVerifier.withoutPolicy("sigmund.yaml has no rules"))
+                .isEqualTo("sigmund.yaml has no rules; without a policy Sigmund observes, and only signatures that"
+                        + " do not match their artifact block");
+    }
+
     @Nested
     class Summary {
 

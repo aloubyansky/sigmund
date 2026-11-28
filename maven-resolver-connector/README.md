@@ -69,8 +69,8 @@ Set as user properties (`-D…` or `.mvn/maven.config`):
 | `sigmund.resolver.config` | String | unset | Path of the `sigmund.yaml` to use. Unset, it is `sigmund.yaml` in the build's root directory (the one holding `.mvn`), then the user config (`~/.config/sigmund/sigmund.yaml`). |
 
 A `sigmund.yaml` that cannot be loaded fails the build; it never disables verification. The
-file in use is logged at INFO. When none is found, a warning says so, and verification observes
-as without `rules` (see below).
+file in use is logged at INFO. When none is found, or the file has no `rules`, a warning says
+that no policy is in force, and verification observes (see below).
 
 ## How it decides
 
