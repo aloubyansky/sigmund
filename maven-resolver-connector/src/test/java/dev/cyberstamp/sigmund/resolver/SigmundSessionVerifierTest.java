@@ -1,6 +1,7 @@
 package dev.cyberstamp.sigmund.resolver;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.cyberstamp.sigmund.core.ArtifactOutcome;
 import dev.cyberstamp.sigmund.core.EnforcementAction;
@@ -135,5 +136,48 @@ class SigmundSessionVerifierTest {
         } finally {
             sessionEndedHandlers.forEach(Runnable::run);
         }
+    }
+
+    @Test
+    void getIsNullWhenVerificationIsOff() {
+        DefaultRepositorySystemSession session = new DefaultRepositorySystemSession(handler -> false);
+        session.setConfigProperty(SigmundConfigurationKeys.CONFIG_PROP_VERIFY, "off");
+
+        assertThat(SigmundSessionVerifier.get(session, () -> fixture.configFile().getParent())).isNull();
+    }
+
+    @Test
+    void getEnforcesByDefault() {
+        List<Runnable> sessionEndedHandlers = new ArrayList<>();
+        DefaultRepositorySystemSession session = new DefaultRepositorySystemSession(sessionEndedHandlers::add);
+        try {
+            assertThat(SigmundSessionVerifier.get(session, () -> fixture.configFile().getParent()).mode())
+                    .isEqualTo(VerificationMode.ENFORCE);
+        } finally {
+            sessionEndedHandlers.forEach(Runnable::run);
+        }
+    }
+
+    @Test
+    void getObservesWhenAskedInAnyCase() {
+        List<Runnable> sessionEndedHandlers = new ArrayList<>();
+        DefaultRepositorySystemSession session = new DefaultRepositorySystemSession(sessionEndedHandlers::add);
+        session.setConfigProperty(SigmundConfigurationKeys.CONFIG_PROP_VERIFY, "Observe");
+        try {
+            assertThat(SigmundSessionVerifier.get(session, () -> fixture.configFile().getParent()).mode())
+                    .isEqualTo(VerificationMode.OBSERVE);
+        } finally {
+            sessionEndedHandlers.forEach(Runnable::run);
+        }
+    }
+
+    @Test
+    void anUnknownModeIsAnErrorNamingTheModes() {
+        DefaultRepositorySystemSession session = new DefaultRepositorySystemSession(handler -> false);
+        session.setConfigProperty(SigmundConfigurationKeys.CONFIG_PROP_VERIFY, "true");
+
+        assertThatThrownBy(() -> SigmundSessionVerifier.get(session, () -> fixture.configFile().getParent()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("enforce, observe, off");
     }
 }

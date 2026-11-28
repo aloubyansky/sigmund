@@ -47,7 +47,6 @@ class SigmundArtifactResolverPostProcessorTest {
         localRepository = new DirectoryLocalRepositoryManager(dir.resolve("local"));
         session = new DefaultRepositorySystemSession(sessionEndedHandlers::add);
         session.setLocalRepositoryManager(localRepository);
-        session.setConfigProperty(SigmundConfigurationKeys.CONFIG_PROP_VERIFY_ENABLED, "true");
         processor = new SigmundArtifactResolverPostProcessor(() -> fixture.configFile().getParent());
     }
 
@@ -120,8 +119,8 @@ class SigmundArtifactResolverPostProcessorTest {
     }
 
     @Test
-    void nothingIsVerifiedWhenVerificationIsDisabled() throws IOException {
-        session.setConfigProperty(SigmundConfigurationKeys.CONFIG_PROP_VERIFY_ENABLED, "false");
+    void nothingIsVerifiedWhenVerificationIsOff() throws IOException {
+        session.setConfigProperty(SigmundConfigurationKeys.CONFIG_PROP_VERIFY, "off");
         ArtifactResult result = cached(JAR, tampered(), REPO);
         store(ASC, fixture.signature());
 

@@ -1,4 +1,4 @@
-// Shared setup, evaluated by each IT's setup.groovy: loads the extension, enables verification and writes
+// Shared setup, evaluated by each IT's setup.groovy: loads the extension, which verifies once loaded, and writes
 // sigmund.yaml trusting the fixture key. Script variables: basedir, localRepositoryPath, projectVersion, fixtures.
 def fixturesDir = new File(fixtures)
 def path = { File f -> f.absolutePath.replace('\\', '/') }
@@ -13,7 +13,6 @@ new File(dotMvn, 'extensions.xml').text = """<extensions>
   </extension>
 </extensions>
 """
-new File(dotMvn, 'maven.config').text = '-Dsigmund.resolver.verify.enabled=true\n'
 
 def gnupg = new File(basedir, 'gnupg')
 gnupg.mkdirs()

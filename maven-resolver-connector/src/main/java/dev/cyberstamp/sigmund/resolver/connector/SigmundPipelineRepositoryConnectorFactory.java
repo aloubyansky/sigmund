@@ -36,13 +36,9 @@ public final class SigmundPipelineRepositoryConnectorFactory implements Pipeline
     @Override
     public RepositoryConnector newInstance(
             RepositorySystemSession session, RemoteRepository repository, RepositoryConnector delegate) {
-        if (SigmundSessionVerifier.isEnabled(session)) {
-            return new SigmundRepositoryConnector(
-                    session, repository, delegate,
-                    SigmundSessionVerifier.get(session, () -> SigmundSessionVerifier.rootDirectory(mavenSession.get())));
-        } else {
-            return delegate;
-        }
+        SigmundSessionVerifier verifier = SigmundSessionVerifier.get(session,
+                () -> SigmundSessionVerifier.rootDirectory(mavenSession.get()));
+        return verifier == null ? delegate : new SigmundRepositoryConnector(session, repository, delegate, verifier);
     }
 
     @Override

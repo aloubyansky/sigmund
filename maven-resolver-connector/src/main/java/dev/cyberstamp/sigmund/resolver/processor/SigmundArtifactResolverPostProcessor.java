@@ -58,10 +58,10 @@ public final class SigmundArtifactResolverPostProcessor implements ArtifactResol
 
     @Override
     public void postProcess(RepositorySystemSession session, List<ArtifactResult> artifactResults) {
-        if (!SigmundSessionVerifier.isEnabled(session)) {
+        SigmundSessionVerifier verifier = SigmundSessionVerifier.get(session, rootDirectory);
+        if (verifier == null) {
             return;
         }
-        SigmundSessionVerifier verifier = SigmundSessionVerifier.get(session, rootDirectory);
         for (ArtifactResult result : artifactResults) {
             if (isVerifiable(result, verifier)) {
                 verify(session, result, verifier);

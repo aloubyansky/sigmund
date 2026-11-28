@@ -654,14 +654,24 @@ say, propose the change as a diff.
 ### 5.4 Observe mode
 
 A run mode, not a policy setting: verify everything against the policy, report
-every result, exit zero regardless. Two uses — seeing the blast radius before
-enforcing, and iterating on policy without a red build each time.
+every result, and fail only as a build with no policy does — on `FAILED`. Two
+uses — seeing the blast radius before enforcing, and iterating on policy
+without a red build each time.
+
+`FAILED` still fails because it is the attack signal (§3.5), which nothing
+relaxes, policy or argument. At resolution time the run executes what it
+resolves: a bootstrap run resolves the build's plugins and then runs them, so
+letting a tampered plugin dependency through to report it would run the code
+the extension exists to stop. The blast radius observe mode is for is coverage —
+`NO_CLAIM`, `NOT_CONFIGURED`, `UNSATISFIED` — which it reports in full; a
+`FAILED` artifact is an incident to investigate, and a bootstrap must not
+record it as trusted.
 
 Observe mode changes whether the build fails; it does not change whether
 verification happened. A VSA's `verificationResult` is a claim about the
 artifact against the policy, not about the build's exit code, so an
-observe-mode VSA is honest as long as the result reflects the actual outcome —
-including `FAILED` where something failed, with the build still green.
+observe-mode VSA is honest as long as the result reflects the actual outcome,
+whatever the build's exit code.
 
 Therefore: **VSAs always carry the policy reference, and observe mode neither
 suppresses nor degrades the attestation.** Enforcement mode is recorded
@@ -1026,5 +1036,5 @@ cross-ecosystem adapters.
 | Sigstore | Verification is local; no transient failure mode for delivered bundles |
 | Policy | One authoritative config per project at reactor root; no per-module; version-pinned policy artifact; composition deferred |
 | Arguments | May configure how verification runs, never what is required |
-| Observe mode | Run mode; VSA keeps policy reference; enforcement mode recorded; emission off by default |
+| Observe mode | Run mode; policy outcomes reported, not enforced; `FAILED` still fails, as without a policy; VSA keeps policy reference; enforcement mode recorded; emission off by default |
 | RPM | Independent precedent for all-signatures-must-verify and hybrid classic-plus-PQC signing; different container — header tags degrading by design, against concatenated armored blocks degrading by convention |

@@ -12,16 +12,23 @@ public final class SigmundConfigurationKeys {
     public static final String CONFIG_PROPS_PREFIX = "sigmund.resolver.";
 
     /**
-     * Whether artifacts downloaded from remote repositories are verified against the Sigmund trust policy before
-     * they reach the local repository.
+     * How resolved artifacts are verified against the Sigmund trust policy: {@code enforce}, {@code observe} or
+     * {@code off} ({@link VerificationMode}). Loading the extension verifies: {@code enforce} applies the policy in
+     * {@code sigmund.yaml}, and without one, or without {@code rules}, observes, so only a signature that does not
+     * match its artifact blocks. Set {@code observe} to see what a policy would block, or to resolve what it does not
+     * yet cover: the policy's outcomes are reported, not enforced, and only {@code FAILED} blocks, as without a
+     * policy. Set {@code off} to skip verification.
      *
      * @configurationSource {@link RepositorySystemSession#getConfigProperties()}
-     * @configurationType {@link Boolean}
-     * @configurationDefaultValue {@link #DEFAULT_VERIFY_ENABLED}
+     * @configurationType {@link String}
+     * @configurationDefaultValue {@link #DEFAULT_VERIFY}
      */
-    public static final String CONFIG_PROP_VERIFY_ENABLED = CONFIG_PROPS_PREFIX + "verify.enabled";
+    public static final String CONFIG_PROP_VERIFY = CONFIG_PROPS_PREFIX + "verify";
 
-    public static final boolean DEFAULT_VERIFY_ENABLED = false;
+    /**
+     * The default of {@link #CONFIG_PROP_VERIFY}: {@code enforce}.
+     */
+    public static final String DEFAULT_VERIFY = "enforce";
 
     /**
      * Path of the {@code sigmund.yaml} to use. When unset, the file is {@code sigmund.yaml} in the build's root

@@ -34,10 +34,16 @@ defaults:
   on-not-configured: warn
 ```
 
-Then turn verification on:
+Loaded, the extension verifies every build. Without a `sigmund.yaml` it observes: every artifact
+is verified and reported, and only a signature that does not match its artifact (`FAILED`)
+blocks. With one, its `rules` are enforced.
+
+To update the policy while the extension enforces it, observe instead, so the artifacts the
+policy does not cover yet resolve and are reported rather than blocked. A signature that does not
+match its artifact still blocks: observing relaxes the policy, never `FAILED`.
 
 ```bash
-mvn -Dsigmund.resolver.verify.enabled=true verify
+mvn -Dsigmund.resolver.verify=observe sigmund:dependency-signers -Dsigmund.updateTrustConfig=true
 ```
 
 ## Configuration
@@ -46,12 +52,12 @@ Set as user properties (`-D…` or `.mvn/maven.config`):
 
 | Key | Type | Default | Meaning |
 |-----|------|---------|---------|
-| `sigmund.resolver.verify.enabled` | Boolean | `false` | Verify downloaded artifacts. |
+| `sigmund.resolver.verify` | String | `enforce` | `enforce`: an artifact whose outcome the policy blocks fails resolution. `observe`: every artifact is verified and reported, and only a `FAILED` one fails resolution, as without a policy; any other outcome the policy would block is logged as an error. `off`: nothing is verified. |
 | `sigmund.resolver.config` | String | unset | Path of the `sigmund.yaml` to use. Unset, it is `sigmund.yaml` in the build's root directory (the one holding `.mvn`), then the user config (`~/.config/sigmund/sigmund.yaml`). |
 
 A `sigmund.yaml` that cannot be loaded fails the build; it never disables verification. The
-file in use is logged at INFO. When none is found, a warning says so, and verification only
-observes (see below).
+file in use is logged at INFO. When none is found, a warning says so, and verification observes
+as without `rules` (see below).
 
 ## How it decides
 

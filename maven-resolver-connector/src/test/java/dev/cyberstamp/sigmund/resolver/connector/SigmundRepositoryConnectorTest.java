@@ -3,10 +3,12 @@ package dev.cyberstamp.sigmund.resolver.connector;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.cyberstamp.sigmund.core.ArtifactOutcome;
 import dev.cyberstamp.sigmund.resolver.DirectoryLocalRepositoryManager;
 import dev.cyberstamp.sigmund.resolver.SigmundSessionVerifier;
 import dev.cyberstamp.sigmund.resolver.SigmundVerificationException;
 import dev.cyberstamp.sigmund.resolver.TestKeys;
+import dev.cyberstamp.sigmund.resolver.VerificationMode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -83,6 +85,38 @@ class SigmundRepositoryConnectorTest {
         assertThat(download.getPath()).doesNotExist();
         assertThat(localPath(ASC)).doesNotExist();
         assertThat(registered()).doesNotContain(ASC.toString());
+    }
+
+    /** Observing reports the policy's outcomes without enforcing them: an unsigned artifact the policy blocks passes. */
+    @Test
+    void observingLetsAnArtifactThePolicyWouldBlockThrough() {
+        try (SigmundSessionVerifier observer = SigmundSessionVerifier.create(fixture.configFile(), VerificationMode.OBSERVE)) {
+            FakeConnector fake = new FakeConnector(Map.of(JAR.toString(), fixture.artifact()));
+            ArtifactDownload download = download(JAR);
+
+            new SigmundRepositoryConnector(session, REPO, fake, observer).get(List.of(download), List.of());
+
+            assertThat(download.getException()).isNull();
+            assertThat(download.getPath()).exists();
+            assertThat(observer.verify(JAR, download.getPath(), List.of()).outcome())
+                    .isEqualTo(ArtifactOutcome.NO_CLAIM);
+        }
+    }
+
+    /** FAILED is the attack signal, which observing does not relax: a tampered artifact is blocked as without a policy. */
+    @Test
+    void observingStillBlocksATamperedArtifact() throws IOException {
+        try (SigmundSessionVerifier observer = SigmundSessionVerifier.create(fixture.configFile(), VerificationMode.OBSERVE)) {
+            FakeConnector fake = new FakeConnector(signedFiles(tampered()));
+            ArtifactDownload download = download(JAR);
+
+            new SigmundRepositoryConnector(session, REPO, fake, observer).get(List.of(download), List.of());
+
+            assertThat(download.getException()).isInstanceOf(SigmundVerificationException.class);
+            assertThat(download.getException().getMessage()).contains("FAILED");
+            assertThat(download.getPath()).doesNotExist();
+            assertThat(localPath(ASC)).doesNotExist();
+        }
     }
 
     @Test

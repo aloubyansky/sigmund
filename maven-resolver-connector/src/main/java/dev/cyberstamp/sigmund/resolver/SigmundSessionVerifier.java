@@ -53,45 +53,61 @@ public final class SigmundSessionVerifier implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(SigmundSessionVerifier.class);
     private static final String SESSION_KEY = SigmundSessionVerifier.class.getName();
 
+    private static final Object OFF = new Object();
+
     private final Sigmund sigmund;
     private final TrustPolicy policy;
+    private final VerificationMode mode;
     private final TrustVerifier verifier;
     private final Set<Path> passed = ConcurrentHashMap.newKeySet();
 
-    private SigmundSessionVerifier(SigmundConfig config) {
+    private SigmundSessionVerifier(SigmundConfig config, VerificationMode mode) {
+        this.mode = mode;
         this.policy = RulePolicy.compile(config.trustPolicySpec(), config.signers());
         this.sigmund = Sigmund.builder().config(config).build();
         this.verifier = sigmund.verifier(policy);
     }
 
     /**
-     * Returns the verifier of the session, creating it on first use and closing it when the session ends.
+     * Returns the verifier of the session, creating it on first use and closing it when the session ends, or
+     * {@code null} when the session does not verify.
      *
-     * @param session the session, whose config properties may name the configuration file
+     * <p>
+     * The mode is {@link SigmundConfigurationKeys#CONFIG_PROP_VERIFY}, {@code enforce} when unset. Without a
+     * {@code sigmund.yaml}, or with one that has no {@code rules}, there is no policy to enforce, and the session
+     * observes as Sigmund does without a policy: every outcome is reported and only {@code FAILED} blocks.
+     *
+     * @param session the session, whose config properties may set the mode and name the configuration file
      * @param rootDirectory the build's root directory, searched for {@code sigmund.yaml} when no file is named;
-     *        asked only when the verifier is created
-     * @return the session's verifier
+     *        asked only when the session's verification is first set up
+     * @return the session's verifier, or {@code null} when verification is off
      * @throws PolicyConfigException if the configuration cannot be loaded or compiled
+     * @throws IllegalArgumentException if the mode names no {@link VerificationMode}
      */
     public static SigmundSessionVerifier get(RepositorySystemSession session, Supplier<Path> rootDirectory) {
-        return (SigmundSessionVerifier) session.getData().computeIfAbsent(SESSION_KEY, () -> {
-            SigmundSessionVerifier created = create(loadConfig(session, rootDirectory.get()));
-            session.addOnSessionEndedHandler(created::close);
-            return created;
-        });
+        Object verification = session.getData().computeIfAbsent(SESSION_KEY, () -> open(session, rootDirectory));
+        return verification instanceof SigmundSessionVerifier verifier ? verifier : null;
     }
 
-    /**
-     * Whether verification is enabled in the session ({@link SigmundConfigurationKeys#CONFIG_PROP_VERIFY_ENABLED}).
-     *
-     * @param session the session
-     * @return {@code true} when artifacts are to be verified
-     */
-    public static boolean isEnabled(RepositorySystemSession session) {
-        return ConfigUtils.getBoolean(
-                session,
-                SigmundConfigurationKeys.DEFAULT_VERIFY_ENABLED,
-                SigmundConfigurationKeys.CONFIG_PROP_VERIFY_ENABLED);
+    private static Object open(RepositorySystemSession session, Supplier<Path> rootDirectory) {
+        VerificationMode mode = mode(session);
+        if (mode == VerificationMode.OFF) {
+            LOGGER.info("Sigmund verification is off ({}=off)", SigmundConfigurationKeys.CONFIG_PROP_VERIFY);
+            return OFF;
+        }
+        Path root = rootDirectory.get();
+        SigmundSessionVerifier created = new SigmundSessionVerifier(loadConfig(locate(session, root), root), mode);
+        if (mode == VerificationMode.OBSERVE) {
+            LOGGER.info("Sigmund observes: every artifact is verified and reported, and only a signature that does"
+                    + " not match its artifact blocks");
+        }
+        session.addOnSessionEndedHandler(created::close);
+        return created;
+    }
+
+    private static VerificationMode mode(RepositorySystemSession session) {
+        return VerificationMode.parse(ConfigUtils.getString(
+                session, SigmundConfigurationKeys.DEFAULT_VERIFY, SigmundConfigurationKeys.CONFIG_PROP_VERIFY));
     }
 
     /**
@@ -111,7 +127,7 @@ public final class SigmundSessionVerifier implements AutoCloseable {
     }
 
     /**
-     * Creates a verifier from an explicit configuration file. The caller closes it.
+     * Creates an enforcing verifier from an explicit configuration file. The caller closes it.
      *
      * @param configFile the {@code sigmund.yaml} to load
      * @return a new verifier
@@ -119,19 +135,36 @@ public final class SigmundSessionVerifier implements AutoCloseable {
      *         policy cannot be compiled
      */
     public static SigmundSessionVerifier create(Path configFile) {
-        return create(ConfigLoader.load(requireNonNull(configFile)));
+        return create(configFile, VerificationMode.ENFORCE);
     }
 
-    private static SigmundSessionVerifier create(SigmundConfig config) {
-        return new SigmundSessionVerifier(config);
+    /**
+     * Creates a verifier from an explicit configuration file. The caller closes it.
+     *
+     * @param configFile the {@code sigmund.yaml} to load
+     * @param mode whether an outcome the policy blocks refuses the artifact ({@code ENFORCE}) or is only reported,
+     *        {@code FAILED} still refusing it ({@code OBSERVE})
+     * @return a new verifier
+     * @throws PolicyConfigException if the file is missing, cannot be parsed or its
+     *         policy cannot be compiled
+     * @throws IllegalArgumentException if the mode is {@code OFF}, which needs no verifier
+     */
+    public static SigmundSessionVerifier create(Path configFile, VerificationMode mode) {
+        if (mode == VerificationMode.OFF) {
+            throw new IllegalArgumentException("a verifier enforces or observes");
+        }
+        return new SigmundSessionVerifier(ConfigLoader.load(requireNonNull(configFile)), mode);
     }
 
-    private static SigmundConfig loadConfig(RepositorySystemSession session, Path rootDirectory) {
+    private static Path locate(RepositorySystemSession session, Path rootDirectory) {
         String explicit = ConfigUtils.getString(session, null, SigmundConfigurationKeys.CONFIG_PROP_CONFIG);
-        Path located = ConfigLoader.locate(explicit == null ? null : Path.of(explicit), rootDirectory);
+        return ConfigLoader.locate(explicit == null ? null : Path.of(explicit), rootDirectory);
+    }
+
+    private static SigmundConfig loadConfig(Path located, Path rootDirectory) {
         if (located == null) {
-            LOGGER.warn("Sigmund verification is enabled but no sigmund.yaml was found in {} or the user config;"
-                    + " without a policy only signatures that do not match their artifact block", rootDirectory);
+            LOGGER.warn("Sigmund found no sigmund.yaml in {} or the user config; without a policy it observes, and"
+                    + " only signatures that do not match their artifact block", rootDirectory);
             return SigmundConfig.EMPTY;
         }
         LOGGER.info("Sigmund verifies artifacts with {}", located);
@@ -189,8 +222,10 @@ public final class SigmundSessionVerifier implements AutoCloseable {
      * <p>
      * A signature that could not be obtained is evidence that was not delivered, which leaves the artifact
      * {@code INDETERMINATE} ({@code DISCOVERY_UNAVAILABLE}) for the policy to judge, as a file that cannot be read
-     * does. An outcome the policy blocks, and a verification that throws, refuse the artifact. Otherwise the artifact
-     * passes: an outcome the policy warns about is logged as a warning, any other at debug, and the file is
+     * does. An outcome the policy blocks, and a verification that throws, refuse the artifact. An observing verifier
+     * refuses only what Sigmund refuses without a policy — a {@code FAILED} artifact, or one whose verification
+     * throws — and logs any other outcome the policy blocks as an error, letting the artifact pass. Otherwise the
+     * artifact passes: an outcome the policy warns about is logged as a warning, any other at debug, and the file is
      * remembered as passed.
      *
      * @param artifact the artifact
@@ -217,16 +252,31 @@ public final class SigmundSessionVerifier implements AutoCloseable {
             return new SigmundVerificationException(
                     artifact, repository, "Could not verify " + artifact + ": " + e.getMessage(), e);
         }
-        if (verdict.blocks()) {
+        if (verdict.blocks() && !observed(verdict)) {
             return new SigmundVerificationException(artifact, repository, verdict.message());
         }
-        if (verdict.action() == EnforcementAction.WARN) {
+        if (verdict.blocks()) {
+            LOGGER.error("{} (observed, not blocked)", verdict.message());
+        } else if (verdict.action() == EnforcementAction.WARN) {
             LOGGER.warn(verdict.message());
         } else {
             LOGGER.debug(verdict.message());
         }
         passed.add(artifactFile);
         return null;
+    }
+
+    private boolean observed(Verdict verdict) {
+        return mode == VerificationMode.OBSERVE && verdict.outcome() != ArtifactOutcome.FAILED;
+    }
+
+    /**
+     * How this verifier treats an outcome the policy blocks.
+     *
+     * @return {@code ENFORCE} or {@code OBSERVE}
+     */
+    public VerificationMode mode() {
+        return mode;
     }
 
     private static EvidenceWithoutClaims undelivered(Sidecar sidecar, RemoteRepository repository) {
