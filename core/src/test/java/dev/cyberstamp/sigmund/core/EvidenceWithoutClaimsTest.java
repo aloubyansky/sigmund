@@ -22,6 +22,23 @@ class EvidenceWithoutClaimsTest {
     }
 
     @Test
+    void anUndeliveredFileHasNoDigestAndSaysWhy() {
+        EvidenceWithoutClaims undelivered = EvidenceWithoutClaims.undelivered(FILE, Evidence.SOURCE_SIDECAR,
+                "timeout from central");
+
+        assertThat(undelivered.reason()).isEqualTo(IndeterminateReason.DISCOVERY_UNAVAILABLE);
+        assertThat(undelivered.digest()).isNull();
+        assertThat(undelivered.describe()).isEqualTo(FILE + " could not be fetched: timeout from central");
+    }
+
+    @Test
+    void anUndeliveredFileHasNoBytesToDigest() {
+        assertThatThrownBy(() -> new EvidenceWithoutClaims(FILE, Evidence.SOURCE_SIDECAR,
+                IndeterminateReason.DISCOVERY_UNAVAILABLE, EMPTY, "timeout"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void aMalformedFileKeepsTheDigestOfWhatWasRead() {
         EvidenceWithoutClaims malformed = new EvidenceWithoutClaims(FILE, Evidence.SOURCE_SIDECAR,
                 IndeterminateReason.EVIDENCE_MALFORMED, EMPTY, "is empty");
@@ -45,7 +62,7 @@ class EvidenceWithoutClaimsTest {
 
     /** Any other reason belongs to a claim a tool was asked about. */
     @Test
-    void onlyAnUnreadableOrMalformedFileIsRecorded() {
+    void onlyAnUndeliveredUnreadableOrMalformedFileIsRecorded() {
         assertThatThrownBy(() -> new EvidenceWithoutClaims(FILE, Evidence.SOURCE_SIDECAR,
                 IndeterminateReason.KEY_UNAVAILABLE, EMPTY, "no key"))
                 .isInstanceOf(IllegalArgumentException.class);

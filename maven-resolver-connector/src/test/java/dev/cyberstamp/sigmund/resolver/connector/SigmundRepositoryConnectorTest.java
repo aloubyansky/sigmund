@@ -113,7 +113,7 @@ class SigmundRepositoryConnectorTest {
     }
 
     @Test
-    void signatureTransferErrorFailsArtifact() {
+    void signatureTransferErrorLeavesTheArtifactUndecidedWhichTheDefaultPolicyBlocks() {
         ArtifactTransferException timeout = new ArtifactTransferException(ASC, REPO, "timeout");
         FakeConnector fake = new FakeConnector(Map.of(JAR.toString(), fixture.artifact()), Map.of(ASC.toString(), timeout));
         ArtifactDownload download = download(JAR);
@@ -121,8 +121,63 @@ class SigmundRepositoryConnectorTest {
         get(fake, download);
 
         assertThat(download.getException()).isInstanceOf(SigmundVerificationException.class);
-        assertThat(download.getException().getCause()).isSameAs(timeout);
+        assertThat(download.getException().getMessage())
+                .contains("INDETERMINATE (DISCOVERY_UNAVAILABLE)")
+                .contains("could not be fetched: timeout from test");
         assertThat(download.getPath()).doesNotExist();
+        assertThat(localPath(ASC)).doesNotExist();
+    }
+
+    @Test
+    void signatureTransferErrorIsNotNoClaim() {
+        TestKeys.Fixture tolerant = TestKeys.create(dir.resolve("tolerant"), "defaults:\n  on-no-claim: ignore\n");
+        try (SigmundSessionVerifier tolerantVerifier = SigmundSessionVerifier.create(tolerant.configFile())) {
+            ArtifactTransferException timeout = new ArtifactTransferException(ASC, REPO, "timeout");
+            FakeConnector fake = new FakeConnector(
+                    Map.of(JAR.toString(), tolerant.artifact()), Map.of(ASC.toString(), timeout));
+            ArtifactDownload download = download(JAR);
+
+            new SigmundRepositoryConnector(session, REPO, fake, tolerantVerifier).get(List.of(download), List.of());
+
+            assertThat(download.getException()).isInstanceOf(SigmundVerificationException.class);
+            assertThat(download.getException().getMessage()).contains("INDETERMINATE");
+        }
+    }
+
+    @Test
+    void signatureTransferErrorPassesWhenThePolicyToleratesUndecidedArtifacts() {
+        TestKeys.Fixture warning = TestKeys.create(dir.resolve("warn"), "defaults:\n  on-indeterminate: warn\n");
+        try (SigmundSessionVerifier warnVerifier = SigmundSessionVerifier.create(warning.configFile())) {
+            ArtifactTransferException timeout = new ArtifactTransferException(ASC, REPO, "timeout");
+            FakeConnector fake = new FakeConnector(
+                    Map.of(JAR.toString(), warning.artifact()), Map.of(ASC.toString(), timeout));
+            ArtifactDownload download = download(JAR);
+
+            new SigmundRepositoryConnector(session, REPO, fake, warnVerifier).get(List.of(download), List.of());
+
+            assertThat(download.getException()).isNull();
+            assertThat(download.getPath()).exists();
+            assertThat(registered()).doesNotContain(ASC.toString());
+        }
+    }
+
+    /** Without rules verification observes, and only a signature that does not match its bytes blocks. */
+    @Test
+    void signatureTransferErrorDoesNotBlockWithoutAPolicy() throws IOException {
+        String config = Files.readString(fixture.configFile());
+        String withoutRules = config.substring(0, config.indexOf("rules:")) + config.substring(config.indexOf("verification:"));
+        Path observing = Files.writeString(dir.resolve("observing.yaml"), withoutRules);
+        try (SigmundSessionVerifier observer = SigmundSessionVerifier.create(observing)) {
+            ArtifactTransferException timeout = new ArtifactTransferException(ASC, REPO, "timeout");
+            FakeConnector fake = new FakeConnector(
+                    Map.of(JAR.toString(), fixture.artifact()), Map.of(ASC.toString(), timeout));
+            ArtifactDownload download = download(JAR);
+
+            new SigmundRepositoryConnector(session, REPO, fake, observer).get(List.of(download), List.of());
+
+            assertThat(download.getException()).isNull();
+            assertThat(download.getPath()).exists();
+        }
     }
 
     @Test

@@ -157,7 +157,7 @@ public final class SigmundRepositoryConnector implements RepositoryConnector {
             } else if (failure instanceof ArtifactNotFoundException) {
                 outcomes.add(Sidecar.missing(sidecar.getArtifact()));
             } else {
-                outcomes.add(Sidecar.failed(sidecar.getArtifact(), failure));
+                outcomes.add(Sidecar.failed(sidecar.getArtifact(), sidecar.getPath(), failure));
             }
         }
         return outcomes;

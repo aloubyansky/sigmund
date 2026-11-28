@@ -78,8 +78,33 @@ public class TrustVerifier {
      */
     public ArtifactResult assess(ArtifactCoords coords, Path artifactFile,
             List<Path> evidenceFiles) {
+        return assess(coords, artifactFile, evidenceFiles, List.of());
+    }
+
+    /**
+     * Assesses one artifact against the policy, given evidence files its source could not
+     * deliver as well as the ones it did.
+     *
+     * <p>
+     * An integration that fetches evidence itself, such as a resolver extension downloading
+     * sidecars beside an artifact, knows of files that neither arrived nor were reported absent.
+     * Such a file may exist and hold a claim, so it is not the absence of evidence: it is recorded
+     * on the result, and the roll-up reads it as unresolved, as it does a file that could not be
+     * read. A file reported absent is simply not passed.
+     *
+     * @param coords the artifact being assessed, which selects the applicable rule
+     * @param artifactFile the resolved file, whose bytes identify the subject
+     * @param evidenceFiles the evidence resolved alongside it
+     * @param undelivered the evidence its source could not deliver, each
+     *        {@link IndeterminateReason#DISCOVERY_UNAVAILABLE}
+     * @return what verification established about the artifact
+     * @throws IllegalArgumentException if a record of {@code undelivered} is not
+     *         {@code DISCOVERY_UNAVAILABLE}
+     */
+    public ArtifactResult assess(ArtifactCoords coords, Path artifactFile,
+            List<Path> evidenceFiles, List<EvidenceWithoutClaims> undelivered) {
         Instant verifiedAt = Instant.now();
-        List<EvidenceWithoutClaims> withoutClaims = new ArrayList<>();
+        List<EvidenceWithoutClaims> withoutClaims = new ArrayList<>(undeliveredOnly(undelivered));
         List<ClaimResult> claims = identityResolver.resolve(coords,
                 identityResolver.vouchForDisplayNames(policy.issuers(),
                         collectClaims(artifactFile, evidenceFiles, withoutClaims)));
@@ -90,6 +115,15 @@ public class TrustVerifier {
         return new ArtifactResult(ArtifactSubject.of(coords, artifactFile), rollup.outcome(),
                 rollup.reason(), matched == null ? null : matched.toMatchedRule(coords), claims,
                 withoutClaims, verifiedAt);
+    }
+
+    private static List<EvidenceWithoutClaims> undeliveredOnly(List<EvidenceWithoutClaims> undelivered) {
+        for (EvidenceWithoutClaims evidence : undelivered) {
+            if (evidence.reason() != IndeterminateReason.DISCOVERY_UNAVAILABLE) {
+                throw new IllegalArgumentException("not undelivered evidence: " + evidence.describe());
+            }
+        }
+        return undelivered;
     }
 
     /**

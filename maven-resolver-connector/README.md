@@ -75,8 +75,10 @@ evidence read, for example `org.example:lib:1.0 FAILED, action FAIL, rules[0]
   artifact no rule matches is `NOT_CONFIGURED`, which fails by default. Add a catch-all rule, or
   set `defaults: on-not-configured: warn` while the policy grows.
 - **A missing signature is no claim**, which `on-no-claim` judges (`fail` by default with a
-  policy). Any other failure to fetch a signature — a timeout, a server error — fails the
-  artifact, so a network fault cannot turn a required signature into "unsigned".
+  policy). Any other failure to fetch a signature — a timeout, a server error — leaves the
+  artifact `INDETERMINATE` (`DISCOVERY_UNAVAILABLE`), which `on-indeterminate` judges (`fail` by
+  default with a policy), so a network fault cannot turn a required signature into "unsigned".
+  The error names the signature and what the repository said.
 - **Without `rules`** there is no policy: verification observes, and only a signature that does
   not match its bytes (`FAILED`) blocks.
 - Existence checks and explicit requests for a signature file pass through unverified.

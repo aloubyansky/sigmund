@@ -7,6 +7,8 @@ import dev.cyberstamp.sigmund.core.ArtifactOutcome;
 import dev.cyberstamp.sigmund.core.ArtifactResult;
 import dev.cyberstamp.sigmund.core.ConfigLoader;
 import dev.cyberstamp.sigmund.core.EnforcementAction;
+import dev.cyberstamp.sigmund.core.Evidence;
+import dev.cyberstamp.sigmund.core.EvidenceWithoutClaims;
 import dev.cyberstamp.sigmund.core.MatchedRule;
 import dev.cyberstamp.sigmund.core.PolicyConfigException;
 import dev.cyberstamp.sigmund.core.RulePolicy;
@@ -185,9 +187,11 @@ public final class SigmundSessionVerifier implements AutoCloseable {
      * Decides whether an artifact may be used, given what became of its signature files.
      *
      * <p>
-     * A signature that could not be obtained, an outcome the policy blocks, and a verification that throws all
-     * refuse the artifact. Otherwise the artifact passes: an outcome the policy warns about is logged as a warning,
-     * any other at debug, and the file is remembered as passed.
+     * A signature that could not be obtained is evidence that was not delivered, which leaves the artifact
+     * {@code INDETERMINATE} ({@code DISCOVERY_UNAVAILABLE}) for the policy to judge, as a file that cannot be read
+     * does. An outcome the policy blocks, and a verification that throws, refuse the artifact. Otherwise the artifact
+     * passes: an outcome the policy warns about is logged as a warning, any other at debug, and the file is
+     * remembered as passed.
      *
      * @param artifact the artifact
      * @param artifactFile its file
@@ -198,18 +202,17 @@ public final class SigmundSessionVerifier implements AutoCloseable {
     public SigmundVerificationException check(
             Artifact artifact, Path artifactFile, List<Sidecar> sidecars, RemoteRepository repository) {
         List<Path> evidence = new ArrayList<>(sidecars.size());
+        List<EvidenceWithoutClaims> undelivered = new ArrayList<>();
         for (Sidecar sidecar : sidecars) {
             if (sidecar.failure() != null) {
-                return new SigmundVerificationException(artifact, repository,
-                        "Could not fetch signature " + sidecar.signature() + " to verify it", sidecar.failure());
-            }
-            if (sidecar.path() != null) {
+                undelivered.add(undelivered(sidecar, repository));
+            } else if (sidecar.path() != null) {
                 evidence.add(sidecar.path());
             }
         }
         Verdict verdict;
         try {
-            verdict = verify(artifact, artifactFile, evidence);
+            verdict = verify(artifact, artifactFile, evidence, undelivered);
         } catch (RuntimeException e) {
             return new SigmundVerificationException(
                     artifact, repository, "Could not verify " + artifact + ": " + e.getMessage(), e);
@@ -226,8 +229,27 @@ public final class SigmundSessionVerifier implements AutoCloseable {
         return null;
     }
 
+    private static EvidenceWithoutClaims undelivered(Sidecar sidecar, RemoteRepository repository) {
+        String from = repository == null ? "" : " from " + repository.getId();
+        return EvidenceWithoutClaims.undelivered(sidecar.path(), Evidence.SOURCE_SIDECAR,
+                sidecar.failure().getMessage() + from);
+    }
+
     /**
      * Assesses one artifact against the policy and resolves whether its outcome blocks.
+     *
+     * @param artifact the artifact, whose coordinates select the applicable rule
+     * @param artifactFile the downloaded file
+     * @param evidenceFiles the signature sidecars downloaded alongside it, possibly none
+     * @return the outcome, the policy's action for it, and a description for the user
+     */
+    public Verdict verify(Artifact artifact, Path artifactFile, List<Path> evidenceFiles) {
+        return verify(artifact, artifactFile, evidenceFiles, List.of());
+    }
+
+    /**
+     * Assesses one artifact against the policy, given signature sidecars that could not be fetched as well as the
+     * ones that were, and resolves whether its outcome blocks.
      *
      * <p>
      * Calls are serialized: the resolver downloads in parallel, and Sigmund's tools make no thread-safety promise.
@@ -235,10 +257,12 @@ public final class SigmundSessionVerifier implements AutoCloseable {
      * @param artifact the artifact, whose coordinates select the applicable rule
      * @param artifactFile the downloaded file
      * @param evidenceFiles the signature sidecars downloaded alongside it, possibly none
+     * @param undelivered the sidecars whose transfer failed other than with not-found
      * @return the outcome, the policy's action for it, and a description for the user
      */
-    public synchronized Verdict verify(Artifact artifact, Path artifactFile, List<Path> evidenceFiles) {
-        ArtifactResult result = verifier.assess(coords(artifact), artifactFile, evidenceFiles);
+    public synchronized Verdict verify(Artifact artifact, Path artifactFile, List<Path> evidenceFiles,
+            List<EvidenceWithoutClaims> undelivered) {
+        ArtifactResult result = verifier.assess(coords(artifact), artifactFile, evidenceFiles, undelivered);
         EnforcementAction action = VerificationReport.of(List.of(result), policy).enforcement(result);
         return new Verdict(result.outcome(), action, message(result, action));
     }
@@ -253,6 +277,7 @@ public final class SigmundSessionVerifier implements AutoCloseable {
         message.append(", action ").append(action);
         MatchedRule rule = result.matchedRule();
         message.append(rule == null ? ", no rule matched" : ", " + rule.location() + " '" + rule.pattern() + "'");
+        VerificationReport.evidenceWithoutClaims(result).forEach(line -> message.append("; ").append(line));
         VerificationReport.explain(result).forEach(line -> message.append("; ").append(line));
         return message.toString();
     }

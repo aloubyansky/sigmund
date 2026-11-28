@@ -27,9 +27,10 @@ import java.util.List;
  * </ol>
  *
  * <p>
- * An evidence file that yielded no claim — one that could not be read, or whose bytes hold no
- * signature — is unresolved like a claim no tool could decide, with its own reason
- * ({@link IndeterminateReason#EVIDENCE_UNREADABLE} or
+ * An evidence file that yielded no claim — one its source could not deliver, one that could not
+ * be read, or one whose bytes hold no signature — is unresolved like a claim no tool could
+ * decide, with its own reason ({@link IndeterminateReason#DISCOVERY_UNAVAILABLE},
+ * {@link IndeterminateReason#EVIDENCE_UNREADABLE} or
  * {@link IndeterminateReason#EVIDENCE_MALFORMED}) when no claim's reason comes first: it may hold
  * a claim from a signer the rule does not accept, and an artifact whose only evidence yielded
  * none is not unsigned.

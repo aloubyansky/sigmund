@@ -1,6 +1,7 @@
 package dev.cyberstamp.sigmund.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -309,6 +310,62 @@ class TrustVerifierTest {
     }
 
     /** A file read but holding no signature is malformed evidence, not the absence of it. */
+    @Nested
+    class EvidenceNotDelivered {
+
+        private final EvidenceWithoutClaims timedOut = EvidenceWithoutClaims.undelivered(
+                fixtures.resolve("lib.jar.sigstore.json"), Evidence.SOURCE_SIDECAR, "timeout");
+
+        private ArtifactResult assessWithUndelivered(TrustPolicy policy, List<Path> evidenceFiles,
+                ClaimResult... claims) {
+            return new TrustVerifier(policy, List.of(provider(claims)),
+                    new ClaimIdentityResolver(policy, Map.of(), false))
+                    .assess(COORDS, artifact, evidenceFiles, List.of(timedOut));
+        }
+
+        /**
+         * It may hold a claim, so the artifact is not unsigned: a network fault cannot turn a required signature into no claim.
+         */
+        @Test
+        void aloneLeavesTheArtifactUndecidedRatherThanUnsigned() {
+            ArtifactResult result = assessWithUndelivered(expecting(ALICE, ClaimSetMode.ALL_CLAIMS), List.of());
+
+            assertThat(result.outcome()).isEqualTo(ArtifactOutcome.INDETERMINATE);
+            assertThat(result.reason()).isEqualTo(IndeterminateReason.DISCOVERY_UNAVAILABLE);
+            assertThat(result.evidenceWithoutClaims()).containsExactly(timedOut);
+        }
+
+        @Test
+        void besideAClaimMeetingTheRuleLeavesItUndecidedWhenSurplusClaimsAreRejected() {
+            ArtifactResult result = assessWithUndelivered(expecting(ALICE, ClaimSetMode.ALL_CLAIMS),
+                    List.of(evidenceFile), verifiedBy(ALICE));
+
+            assertThat(result.outcome()).isEqualTo(ArtifactOutcome.INDETERMINATE);
+            assertThat(result.reason()).isEqualTo(IndeterminateReason.DISCOVERY_UNAVAILABLE);
+        }
+
+        @Test
+        void besideAClaimMeetingTheRuleSatisfiesItWhenAnyClaimWillDo() {
+            ArtifactResult result = assessWithUndelivered(expecting(ALICE, ClaimSetMode.ANY_CLAIM),
+                    List.of(evidenceFile), verifiedBy(ALICE));
+
+            assertThat(result.outcome()).isEqualTo(ArtifactOutcome.SATISFIED);
+            assertThat(result.evidenceWithoutClaims()).containsExactly(timedOut);
+        }
+
+        @Test
+        void onlyUndeliveredEvidenceIsAccepted() {
+            TrustPolicy policy = expecting(ALICE, ClaimSetMode.ALL_CLAIMS);
+            TrustVerifier verifier = new TrustVerifier(policy, List.of(provider()),
+                    new ClaimIdentityResolver(policy, Map.of(), false));
+            EvidenceWithoutClaims unreadable = EvidenceWithoutClaims.unreadable(evidenceFile,
+                    Evidence.SOURCE_SIDECAR, "permission denied");
+
+            assertThatThrownBy(() -> verifier.assess(COORDS, artifact, List.of(), List.of(unreadable)))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
     @Nested
     class EvidenceHoldingNoSignature {
 

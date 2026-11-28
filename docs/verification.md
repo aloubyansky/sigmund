@@ -234,7 +234,7 @@ third outcome: only `FAILED` is an attack signal. The reasons are:
 |--------|---------|-----------|
 | `KEY_UNAVAILABLE` | The signing key is in no keyring and could not be fetched, or the copy found cannot be used — a certificate served without the self-signatures that bind the key, or a damaged one | yes |
 | `TRUST_ROOT_UNAVAILABLE` | Sigstore TUF metadata missing or too stale | yes |
-| `DISCOVERY_UNAVAILABLE` | Evidence might exist but the source could not be queried | yes |
+| `DISCOVERY_UNAVAILABLE` | Evidence might exist but the source could not be queried, such as a signature file whose download failed other than with not-found; the report names the file | yes |
 | `TOOL_UNAVAILABLE` | The verification tool could not be run, or broke while running | yes |
 | `UNSUPPORTED_ALGORITHM` | No installed tool can check this signature, or it uses an algorithm Sigmund does not accept (see below) | no |
 | `EVIDENCE_UNREADABLE` | A signature file or bundle was found for the artifact but could not be read; it yields no claim, and the report names the file | yes |
@@ -554,6 +554,16 @@ missing key, this does not resolve on a later run with the same tools.
 A tool could not be run, or broke while running. The log carries a warning naming the tool and
 the cause (`Verification tool 'sq' failed; …`): check that the tool is installed, and that its
 home directory setting points at a directory it can use.
+
+### `INDETERMINATE [DISCOVERY_UNAVAILABLE]`
+
+A signature file may exist for the artifact but could not be fetched: the resolver extension
+asked the repository for it beside the artifact, and the transfer failed other than with
+not-found — a timeout, a server error. The report names the file and what the repository said
+(`evidence <file> could not be fetched: …`). It is not `NO_CLAIM`: the file may hold the claim a
+rule requires, so a network fault cannot turn a required signature into "unsigned". Retry once
+the repository answers; a repository that answers a missing file with an error other than
+not-found keeps the artifact here, and `on-indeterminate` decides whether it blocks.
 
 ### `INDETERMINATE [EVIDENCE_UNREADABLE]`
 

@@ -114,6 +114,8 @@ not called `UNSATISFIED`. It happens in two ways.
   Sigmund does not accept.
 - `TOOL_UNAVAILABLE` — a verification tool could not run, or broke while running.
 - `TRUST_ROOT_UNAVAILABLE` — Sigstore's trust metadata is missing or too old.
+- `DISCOVERY_UNAVAILABLE` — a signature file may exist but could not be fetched, such as a
+  sidecar whose download from a repository timed out; the report names it.
 - `EVIDENCE_UNREADABLE` — a signature file or bundle was found but could not be read; the report
   names it.
 - `EVIDENCE_MALFORMED` — the signature or bundle could not be parsed, an OpenPGP signature is not

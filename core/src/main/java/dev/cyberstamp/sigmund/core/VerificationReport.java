@@ -325,13 +325,14 @@ public final class VerificationReport {
     }
 
     /**
-     * Names each evidence file of an artifact that yielded no claim, and why: one that could not
-     * be read, or one holding no signature.
+     * Names each evidence file of an artifact that yielded no claim, and why: one its source could
+     * not deliver, one that could not be read, or one holding no signature.
      *
      * <p>
      * Unlike {@link #explain(ArtifactResult)}, these lines belong beside the artifact however
      * little detail is asked for: the file is what an operator has to fix, and an artifact
-     * reported {@link IndeterminateReason#EVIDENCE_UNREADABLE} or
+     * reported {@link IndeterminateReason#DISCOVERY_UNAVAILABLE},
+     * {@link IndeterminateReason#EVIDENCE_UNREADABLE} or
      * {@link IndeterminateReason#EVIDENCE_MALFORMED} for it would otherwise name no culprit.
      *
      * @param result the result

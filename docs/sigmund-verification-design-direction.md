@@ -395,7 +395,9 @@ these differently:
 - `trust-root-unavailable` — Sigstore; TUF metadata missing or too stale.
   Transient.
 - `discovery-unavailable` — evidence might exist but the source could not be
-  queried. Transient; only arises for network-backed discovery.
+  queried, or did not deliver it, such as a sidecar whose download beside the
+  artifact failed other than with not-found. Transient; only arises for
+  network-backed discovery.
 - `tool-unavailable` — the verification tool could not be run, or broke while
   running. Transient. A tool that throws is one tool's failure, not the run's:
   the remaining tools still get their turn at the claim, and the exception is

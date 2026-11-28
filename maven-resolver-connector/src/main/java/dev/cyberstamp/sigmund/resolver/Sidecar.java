@@ -7,22 +7,24 @@ import org.eclipse.aether.artifact.Artifact;
 
 /**
  * What became of one signature file of an artifact: found at a path, missing, or not obtained because of a
- * failure. A missing signature is no claim, which the policy judges; a failure fails the artifact, so a network
- * fault cannot turn a required signature into "unsigned".
+ * failure. A missing signature is no evidence, so the artifact may be no claim; a failure is evidence that may exist
+ * but was not delivered, which leaves the artifact undecided rather than unsigned, so a network fault cannot turn a
+ * required signature into "unsigned". The policy judges either.
  *
  * @param signature the signature artifact, such as {@code lib-1.0.jar.asc}
- * @param path the signature file, or {@code null} when it was not found
+ * @param path the signature file, where it would have been put when it could not be obtained, or {@code null}
+ *        when it is missing
  * @param failure why it could not be obtained, or {@code null} when it was found or is missing
  */
 public record Sidecar(Artifact signature, Path path, Exception failure) {
 
     /**
-     * Creates a sidecar, checking that at most one of {@code path} and {@code failure} is set.
+     * Creates a sidecar, checking that a failed one names where its file would have been.
      */
     public Sidecar {
         requireNonNull(signature);
-        if (path != null && failure != null) {
-            throw new IllegalArgumentException("a sidecar is found or failed, not both");
+        if (failure != null && path == null) {
+            throw new IllegalArgumentException("a failed sidecar names where its file would have been");
         }
     }
 
@@ -51,10 +53,11 @@ public record Sidecar(Artifact signature, Path path, Exception failure) {
      * A signature file that could not be obtained.
      *
      * @param signature the signature artifact
+     * @param path where its file would have been put
      * @param failure why
      * @return the sidecar
      */
-    public static Sidecar failed(Artifact signature, Exception failure) {
-        return new Sidecar(signature, null, requireNonNull(failure));
+    public static Sidecar failed(Artifact signature, Path path, Exception failure) {
+        return new Sidecar(signature, requireNonNull(path), requireNonNull(failure));
     }
 }

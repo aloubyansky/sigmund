@@ -40,8 +40,10 @@ Maven 3.10 or later. The two share one check; they differ only in how they obtai
   transfer batch, stored next to the artifact in the local repository. Sidecars are fetched by
   the connector, not resolved through the resolver, so they do not re-enter verification; an
   explicit request for a sidecar passes through unverified.
-- A missing sidecar (not found) is no claim, which the policy judges; any other sidecar transfer
-  failure fails the artifact.
+- A missing sidecar (not found) is no evidence, so the artifact may be no claim; any other
+  sidecar transfer failure is evidence that was not delivered, which leaves the artifact
+  `INDETERMINATE` (`DISCOVERY_UNAVAILABLE`, [ADR-012](012-evidence-not-delivered.md)). The policy
+  judges either.
 - An artifact whose outcome the policy blocks, or that could not be verified, fails its download
   with a transfer exception; its file and sidecars are deleted. An artifact that passes keeps its
   sidecars, registered with the local repository manager.
@@ -85,6 +87,6 @@ Maven 3.10 or later. The two share one check; they differ only in how they obtai
   plugins too.
 - Each artifact costs one extra request per configured signature format, in the same parallel
   batch.
-- A repository that answers a missing sidecar with an error other than not-found fails the
-  artifact.
+- A repository that answers a missing sidecar with an error other than not-found leaves the
+  artifact `INDETERMINATE`, which blocks under a policy unless `on-indeterminate` relaxes it.
 - Maven 3.9 and older are not supported, and will not be.

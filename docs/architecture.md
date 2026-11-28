@@ -321,8 +321,8 @@ The `TrustVerifier` consumes `ClaimResult`s and produces one `ArtifactResult` pe
    derives the `ArtifactOutcome` in a fixed order: a failed claim dominates, claims no installed
    tool supports are set aside, no rule means `NOT_CONFIGURED`, requirements met means
    `SATISFIED`, and otherwise the most informative remaining state decides; evidence without
-   claims counts as an unresolved claim with its reason, `EVIDENCE_UNREADABLE` or
-   `EVIDENCE_MALFORMED`
+   claims counts as an unresolved claim with its reason, `DISCOVERY_UNAVAILABLE` (not
+   delivered), `EVIDENCE_UNREADABLE` or `EVIDENCE_MALFORMED`
 
 Whether an outcome blocks is decided afterwards, by `VerificationReport.enforcement`, from the
 matched rule's overrides, the policy defaults and the built-in defaults — so enforcement never
